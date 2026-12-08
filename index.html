@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ChessCoach Pro — مساعد الشطرنج الذكي واللعب المباشر</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body class="theme-green">
+    <div id="app" class="app-shell">
+      <!-- Top Navigation Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-icon">♞</span>
+          <div>
+            <h1>ChessCoach Pro</h1>
+            <span id="engine-badge" class="engine-badge">Stockfish 19 • جاهز</span>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <button id="new-game-btn" class="btn btn-emerald" title="لعبة جديدة (R)">
+            + <span data-i18n="newGame">جديد</span>
+          </button>
+          <button id="undo-top-btn" class="btn btn-surface" title="تراجع (Z)">
+            ↩ <span data-i18n="undo">تراجع</span>
+          </button>
+          <button id="flip-board-btn" class="btn btn-surface" title="قلب الرقعة (F)">
+            ⇅ <span data-i18n="flip">قلب</span>
+          </button>
+          <button id="sound-toggle-btn" class="btn btn-surface active" title="تفعيل/إيقاف الصوت">
+            🔊 <span data-i18n="sound">صوت</span>
+          </button>
+
+          <select id="board-theme-select" class="select-pill" title="لون الرقعة">
+            <option value="green">الرقعة: كلاسيك</option>
+            <option value="carbon">الرقعة: Carbon</option>
+            <option value="purple">الرقعة: ملكي</option>
+          </select>
+
+          <button id="toggle-arrows-btn" class="btn btn-surface active" title="إظهار/إخفاء أسهم التحليل">
+            ➤ <span data-i18n="arrows">الأسهم: مفعّلة</span>
+          </button>
+
+          <button id="invite-modal-btn" class="btn btn-purple" title="دعوة صديق للعب ضدك">
+            🔗 <span data-i18n="inviteFriend">دعوة صديق</span>
+          </button>
+
+          <button id="lang-toggle-btn" class="btn btn-surface" title="Switch Language (AR / EN)">
+            🌐 عربي / EN
+          </button>
+        </div>
+      </header>
+
+      <!-- Multiplayer / Room Banner (Visible when in a live friend room) -->
+      <div id="room-banner" class="room-banner hidden">
+        <div class="room-banner-info">
+          <span class="room-dot"></span>
+          <span id="room-status-text">غرفة لعب مباشر</span>
+          <code id="room-code-display" class="room-code"></code>
+        </div>
+        <div class="room-banner-actions">
+          <button id="copy-room-link-btn" class="btn btn-sm btn-emerald">نسخ رابط الدعوة</button>
+          <button id="reset-room-btn" class="btn btn-sm btn-surface">إعادة المباراة</button>
+          <button id="leave-room-btn" class="btn btn-sm btn-danger">مغادرة الغرفة</button>
+        </div>
+      </div>
+
+      <main class="main-layout">
+        <!-- Analysis & Coach Column -->
+        <aside class="analysis-column">
+          <!-- Depth / Strength Card -->
+          <div class="card card-purple-glow">
+            <div class="strength-row">
+              <div class="strength-label">
+                <span class="pill-tag">⚡ قوة المحرك</span>
+                <select id="depth-select" class="select-inline">
+                  <option value="10">سريع (Depth 10)</option>
+                  <option value="14" selected>متوازن (Depth 14)</option>
+                  <option value="18">نووي (Depth 18)</option>
+                </select>
+              </div>
+              <span id="engine-state" class="engine-pill">جاهز</span>
+            </div>
+          </div>
+
+          <!-- Primary Status & Execute Best Move Card -->
+          <div class="card hero-card">
+            <div class="hero-top">
+              <span id="status-badge" class="status-badge status-active">دور الأبيض</span>
+              <span id="last-move-quality" class="move-quality hidden"></span>
+            </div>
+
+            <div id="best-move-box" class="best-move-hero">
+              <span class="muted">جاري تهيئة Stockfish...</span>
+            </div>
+
+            <button id="play-best-btn" class="btn btn-purple-cta" disabled>
+              ⚡ <span data-i18n="playBest">نفّذ النقلة المقترحة</span> <kbd>Space</kbd>
+            </button>
+          </div>
+
+          <!-- Top 3 Candidate Lines (Horizontal Pills) -->
+          <div class="card">
+            <div class="card-header">
+              <h2 data-i18n="candidates">خيارات المحرك (TOP 3 LINES)</h2>
+              <span class="muted small" data-i18n="clickToPlay">اضغط للتنفيذ</span>
+            </div>
+            <div id="candidates-list" class="candidates-pills"></div>
+          </div>
+
+          <!-- Coach Insights & Threats -->
+          <div class="card">
+            <div class="card-header">
+              <h2 data-i18n="coachInsights">تحليل المدرب الذكي</h2>
+            </div>
+            <div class="coach-section">
+              <h3 class="sub-heading" data-i18n="whyStrong">لماذا هذه النقلة قوية؟</h3>
+              <ul id="coach-reasons" class="coach-list"></ul>
+              <h3 class="sub-heading threat-heading" data-i18n="threats">التهديدات والتنبيهات</h3>
+              <ul id="threats-list" class="coach-list"></ul>
+            </div>
+          </div>
+
+          <!-- Notation Sheet & Importers -->
+          <div class="card card-grow">
+            <div class="tabs-header">
+              <button class="tab-btn active" data-tab="history" data-i18n="moveHistory">سجل النقلات (Notation)</button>
+              <button class="tab-btn" data-tab="import" data-i18n="importTab">FEN / PGN</button>
+              <button class="tab-btn" data-tab="chesscom">Chess.com</button>
+            </div>
+
+            <div id="tab-history" class="tab-pane active">
+              <div id="move-history" class="move-history"></div>
+            </div>
+
+            <div id="tab-import" class="tab-pane">
+              <div class="import-box">
+                <textarea id="import-input" rows="3" placeholder="الصق نص FEN أو PGN هنا..."></textarea>
+                <div class="import-actions">
+                  <button id="load-fen-btn" class="btn btn-emerald btn-sm">تحميل FEN</button>
+                  <button id="load-pgn-btn" class="btn btn-surface btn-sm">تحميل PGN</button>
+                </div>
+                <p id="import-error" class="error-text hidden"></p>
+              </div>
+            </div>
+
+            <div id="tab-chesscom" class="tab-pane">
+              <div class="import-box">
+                <p class="muted small">
+                  اجلب مبارياتك المنتهية من حسابك على Chess.com عبر الـ API الرسمي لمراجعتها نقلة بنقلة.
+                </p>
+                <div class="chesscom-search-row">
+                  <input id="chesscom-username" type="text" value="3yad_1" placeholder="اسم المستخدم على Chess.com" />
+                  <button id="chesscom-fetch-btn" class="btn btn-emerald btn-sm">جلب المباريات</button>
+                </div>
+                <p id="chesscom-error" class="error-text hidden"></p>
+                <div id="chesscom-games-list" class="chesscom-games-list"></div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- Chessboard & Players Column -->
+        <section class="board-column">
+          <!-- Top Player Bar -->
+          <div class="player-bar">
+            <div class="player-identity">
+              <span id="top-player-badge" class="player-color-badge black">B</span>
+              <span id="top-player-name" class="player-name">الخصم (Opponent)</span>
+            </div>
+            <div id="top-captured" class="captured-strip"></div>
+          </div>
+
+          <!-- Board + Eval Bar -->
+          <div class="board-stage" dir="ltr">
+            <div id="chessboard-container" class="chessboard-container"></div>
+
+            <div class="eval-bar-container" title="تقييم الموقف">
+              <div id="eval-score-top" class="eval-score eval-score-top"></div>
+              <div class="eval-bar-track">
+                <div id="eval-fill" class="eval-bar-fill" style="height: 50%"></div>
+              </div>
+              <div id="eval-score-bottom" class="eval-score eval-score-bottom">0.00</div>
+            </div>
+          </div>
+
+          <!-- Bottom Player Bar -->
+          <div class="player-bar">
+            <div class="player-identity">
+              <span id="bottom-player-badge" class="player-color-badge white">W</span>
+              <span id="bottom-player-name" class="player-name">أنت (You)</span>
+            </div>
+            <div id="bottom-captured" class="captured-strip"></div>
+          </div>
+
+          <!-- Bottom Controls: Navigation + Copy/Paste FEN + Shortcuts -->
+          <div class="board-footer-bar">
+            <div class="nav-buttons" dir="ltr">
+              <button id="first-move-btn" class="btn btn-icon" title="البداية">⏮</button>
+              <button id="undo-btn" class="btn btn-icon" title="السابق">◀</button>
+              <button id="redo-btn" class="btn btn-icon" title="التالي">▶</button>
+              <button id="last-move-btn" class="btn btn-icon" title="الأخير">⏭</button>
+            </div>
+
+            <div class="fen-actions">
+              <button id="copy-fen-btn" class="btn btn-surface btn-sm">📋 نسخ FEN</button>
+              <button id="paste-fen-btn" class="btn btn-surface btn-sm">📥 لصق FEN</button>
+              <button id="copy-pgn-btn" class="btn btn-surface btn-sm">📄 نسخ PGN</button>
+            </div>
+
+            <div class="shortcuts-hint">
+              <span>اختصارات:</span>
+              <kbd>Space</kbd> <kbd>Z</kbd> <kbd>F</kbd> <kbd>R</kbd>
+            </div>
+          </div>
+          <input id="fen-display" type="hidden" />
+        </section>
+      </main>
+    </div>
+
+    <!-- Invite Friend Modal -->
+    <div id="invite-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2>🔗 دعوة صديق للعب ضدك</h2>
+          <button id="close-invite-modal" class="btn btn-icon">✕</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="invite-section">
+            <h3>1. غرفة لعب مباشر هنا (مع رابط دعوة فوري)</h3>
+            <p class="muted small">أنشئ غرفة وأرسل الرابط لأي صديق ليلعب ضدك مباشرة على نفس الرقعة.</p>
+            <div class="mode-selector">
+              <label class="mode-option">
+                <input type="radio" name="room-mode" value="host_only" checked />
+                <span>المساعدة لك أنت فقط (الضيف يلعب برقعة عادية بدون توقعات)</span>
+              </label>
+              <label class="mode-option">
+                <input type="radio" name="room-mode" value="training" />
+                <span>وضع التدريب المشترك (التحليل متاح للطرفين)</span>
+              </label>
+              <label class="mode-option">
+                <input type="radio" name="room-mode" value="fair" />
+                <span>وضع التحدي العادل (يُقفل التحليل للطرفين حتى نهاية المباراة)</span>
+              </label>
+            </div>
+            <button id="create-room-btn" class="btn btn-purple-cta">إنشاء غرفة ورابط دعوة</button>
+
+            <div class="join-divider"><span>أو انضم برمز غرفة</span></div>
+            <div class="join-row">
+              <input id="join-room-input" type="text" placeholder="أدخل رمز الغرفة (مثلاً K9X4M2)" />
+              <button id="join-room-btn" class="btn btn-emerald btn-sm">انضمام</button>
+            </div>
+          </div>
+
+          <hr class="modal-sep" />
+
+          <div class="invite-section">
+            <h3>2. إنشاء رابط تحدي رسمي على Lichess.org</h3>
+            <p class="muted small">يُنشئ رابط مباراة حقيقية على Lichess يمكنك إرساله لأي شخص فوراً.</p>
+            <div class="lichess-controls">
+              <select id="lichess-time-select" class="select-pill">
+                <option value="300">5 دقائق</option>
+                <option value="600" selected>10 دقائق</option>
+                <option value="900">15 دقيقة</option>
+              </select>
+              <button id="create-lichess-btn" class="btn btn-emerald btn-sm">إنشاء رابط Lichess</button>
+            </div>
+            <div id="lichess-result" class="lichess-result hidden"></div>
+          </div>
+
+          <p id="invite-error" class="error-text hidden"></p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
